@@ -221,7 +221,7 @@ Try it on a small test repo first.
 
 6. Review the pull request of the task. Its description says how to test it:
    - **Merge it** to approve the task and start the next one.
-   - **Comment** to ask for changes, in the conversation, on a line, or in a review. Say which file you mean when you comment in the conversation.
+   - **Comment** to ask for changes, in the conversation, on a line, or in a review. Say which file you mean when you comment in the conversation. The agent answers a line comment in its thread, and any other comment in the conversation with a quote.
    - Closing it without merging blocks the repo.
 
 Each task gets one pull request, and the next task starts after you merge it. A task that would change more than 30 files is split into parts, such as `P2-3a` and `P2-3b`. Two exceptions:
@@ -302,6 +302,7 @@ While the bot runs, it receives your messages, so the `getUpdates` page from ste
 | `agent-register --reset [folder]`                                | Start again after `BLOCKED`, `PAUSED` or `DONE` |
 | `agent-register --remove [folder]`                               | Stop working on a repo                          |
 | `agent-feedback <pr>`                                            | Show the comments the agent has not handled yet |
+| `agent-reply <pr> <item>`                                        | Used by the agent: answer one comment and mark it as handled |
 | `tail -f ~/agent-kit/tools/logs/tick.log`                        | Follow the loop                                 |
 
 | Status         | Meaning                       | What to do                                 |
