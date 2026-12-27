@@ -342,7 +342,8 @@ class Bot:
             self.send(known)
             return
         words = {"CHATTING": "planning chat is open", "PR_OPEN": "plan waits for your review", "MERGED": "plan is approved, not started yet",
-                 "START": "starts on the next check", "PHASE_CLOSED": "phase waits for your review", "FIXED": "comments handled, waits for your review",
+                 "START": "starts on the next check", "TASK_CLOSED": "pull request waits for your review",
+                 "PHASE_CLOSED": "pull request waits for your review", "FIXED": "comments handled, waits for your review",
                  "WAITING": "waits for your review", "FAILED": "last run did not finish, tries again", "PAUSED": "paused after failed runs",
                  "BLOCKED": "blocked, needs you"}
         lines = [f"{name}: {words.get(state, state)}" + (f"\n    {details}" if details else "") for name, (state, details) in known.items()]

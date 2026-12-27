@@ -65,7 +65,7 @@ load_registry() {
 
 # ---- GitHub checks (run inside the repo folder; no model calls) -----------
 
-# Branch prefix for a plan's phases: .plan/PLAN_My-Plan.md -> phase/my-plan/
+# Branch prefix for a plan's tasks: .plan/PLAN_My-Plan.md -> phase/my-plan/
 # execute-plan §9 describes the same rule; keep them in step.
 branch_prefix() {
   local slug
@@ -74,8 +74,8 @@ branch_prefix() {
   echo "phase/${slug:-plan}/"
 }
 
-# Prints "<number> <STATE>" of the newest phase PR of a plan.
-latest_phase_pr() {
+# Prints "<number> <STATE>" of the newest task PR of a plan.
+latest_plan_pr() {
   local prefix
   prefix=$(branch_prefix "$1")
   gh pr list --state all --limit 50 --json number,state,headRefName,createdAt \
@@ -149,13 +149,13 @@ Check the PR, then run: agent-register --reset $(pwd)"
 }
 
 # Should a repo that is waiting for review be woken up?
-phase_pr_changed() {
+plan_pr_changed() {
   local info n st
-  info=$(latest_phase_pr "$1") || return 1      # GitHub unreachable: don't wake, try next tick
-  [ -z "$info" ] && return 0               # no phase PR yet: wake
+  info=$(latest_plan_pr "$1") || return 1      # GitHub unreachable: don't wake, try next tick
+  [ -z "$info" ] && return 0               # no PR yet: wake
   read -r n st <<< "$info"
   case "$st" in
-    MERGED|CLOSED) return 0 ;;             # approve phase, or report closed PR
+    MERGED|CLOSED) return 0 ;;             # start the next task, or report closed PR
     *) has_new_feedback "$n" ;;
   esac
 }
@@ -191,8 +191,8 @@ BRANCH_PREFIX: $(branch_prefix "$plan")"
     timeout --kill-after=60s "$RUN_TIMEOUT" "${cmd[@]}" "$prompt" < /dev/null > "$logf" 2>&1
 
     # shellcheck disable=SC2016  # the backtick is a character to match, not a command
-    res=$(grep -E '^[[:space:]`*]*AGENT_RESULT:[[:space:]]*(PHASE_CLOSED|FIXED|WAITING|BLOCKED|DONE)[[:space:]`*]*$' "$logf" \
-          | tail -1 | grep -oE '(PHASE_CLOSED|FIXED|WAITING|BLOCKED|DONE)')
+    res=$(grep -E '^[[:space:]`*]*AGENT_RESULT:[[:space:]]*(TASK_CLOSED|FIXED|WAITING|BLOCKED|DONE)[[:space:]`*]*$' "$logf" \
+          | tail -1 | grep -oE '(TASK_CLOSED|FIXED|WAITING|BLOCKED|DONE)')
 
     if [ -n "$res" ]; then
       set_state "$name" result "$res"
@@ -216,7 +216,7 @@ Fix the cause, clear [!] in the plan if set, then run: agent-register --reset $(
       return 1
     fi
 
-    # Killed mid-phase but tasks were committed: progress, not a failure. Resume next tick.
+    # Killed after a commit: progress, not a failure. Resume next tick.
     if [ "$(git rev-parse HEAD)" != "$head_before" ]; then
       set_state "$name" result FAILED
       log "$name: partial progress, will resume next tick"
@@ -275,9 +275,9 @@ process_locked_repo() {
     PAUSED)
       [ "$(date +%s)" -ge "$(get_state "$name" until 0)" ] || return 0
       set_state "$name" fails 0 ;;
-    PHASE_CLOSED|FIXED|WAITING)
+    TASK_CLOSED|PHASE_CLOSED|FIXED|WAITING)   # PHASE_CLOSED: saved before PRs were per task
       NEW_FEEDBACK=""
-      phase_pr_changed "$plan" || return 0
+      plan_pr_changed "$plan" || return 0
       feedback_stuck "$name" && return 0 ;;
     *) ;;  # START, FAILED, PAUSED after its wait: run
   esac

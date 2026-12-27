@@ -57,10 +57,10 @@ check "bad argument shows the usage" '! "$AGENT_HOME/agent-feedback" abc > /dev/
 # --- in the loop
 make_repo
 echo "$T/app|.plan/PLAN_a.md" > "$AGENT_HOME/repos.txt"
-echo '[{"number": 7, "state": "OPEN", "headRefName": "phase/a/1-setup", "createdAt": "2026-01-01"}]' > "$API/prs"
+echo '[{"number": 7, "state": "OPEN", "headRefName": "phase/a/1-1-setup", "createdAt": "2026-01-01"}]' > "$API/prs"
 agent_does 'echo "AGENT_RESULT: FIXED"'
 
-echo PHASE_CLOSED > "$STATE/app.result"; tick
+echo TASK_CLOSED > "$STATE/app.result"; tick
 check "open PR without comments: does not run" '[ "$(runs)" = 0 ]'
 
 list "$(comment 9 owner 11:00 a)" > "$API/conversation"; tick

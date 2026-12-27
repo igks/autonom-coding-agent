@@ -20,6 +20,7 @@ result_of() {   # <name> <expected result, empty for none> <agent output>
   else check "result: $1" '[ "$(state result)" = FAILED ]'; fi
 }
 result_of "plain" WAITING "AGENT_RESULT: WAITING"
+result_of "task closed" TASK_CLOSED "AGENT_RESULT: TASK_CLOSED"
 result_of "in backticks" DONE '`AGENT_RESULT: DONE`'
 result_of "in bold" FIXED '**AGENT_RESULT: FIXED**'
 result_of "last one wins" BLOCKED $'AGENT_RESULT: DONE\nAGENT_RESULT: BLOCKED'

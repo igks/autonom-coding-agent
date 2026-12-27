@@ -15,17 +15,26 @@ check "prefix: no name" '[ "$(prefix PLAN_.md)" = phase/plan/ ]'
 
 pr() { echo "{\"number\": $1, \"state\": \"$2\", \"headRefName\": \"$3\", \"createdAt\": \"2026-01-0$4\"}"; }
 
-echo PHASE_CLOSED > "$STATE/app.result"
-echo "[$(pr 1 MERGED phase/old/1-setup 3), $(pr 2 OPEN phase/new/1-setup 2)]" > "$T/api/prs"; tick
+echo TASK_CLOSED > "$STATE/app.result"
+echo "[$(pr 1 MERGED phase/old/1-1-setup 3), $(pr 2 OPEN phase/new/1-1-setup 2)]" > "$T/api/prs"; tick
 check "another plan's merged PR is not approval" '[ "$(runs)" = 0 ]'
 check "agent-status shows this plan's PR" '"$AGENT_HOME/agent-status" | grep "#2 OPEN" > /dev/null'
 
-echo "[$(pr 1 MERGED phase/newer/1-setup 3), $(pr 2 OPEN phase/new/1-setup 2)]" > "$T/api/prs"; tick
+echo "[$(pr 1 MERGED phase/newer/1-1-setup 3), $(pr 2 OPEN phase/new/1-1-setup 2)]" > "$T/api/prs"; tick
 check "a similar plan name is not mixed up" '[ "$(runs)" = 0 ]'
 
-echo "[$(pr 2 MERGED phase/new/1-setup 2)]" > "$T/api/prs"; tick
+echo "[$(pr 2 MERGED phase/new/1-1-setup 2)]" > "$T/api/prs"; tick
 check "this plan's merged PR starts the agent" '[ "$(runs)" = 1 ]'
 check "prompt names the skill, plan and prefix" \
   'grep -qx "Use the execute-plan skill. execute .plan/PLAN_new.md" "$T/prompt" && grep -qx "Mode: unattended" "$T/prompt" && grep -qx "BRANCH_PREFIX: phase/new/" "$T/prompt"'
+
+echo "[$(pr 2 MERGED phase/new/1-1-setup 2), $(pr 3 OPEN phase/new/1-2-login 3)]" > "$T/api/prs"
+echo TASK_CLOSED > "$STATE/app.result"; tick
+check "an earlier merged task does not start the agent while the next PR is open" '[ "$(runs)" = 1 ]'
+
+echo PHASE_CLOSED > "$STATE/app.result"; tick
+check "state from before PRs were per task: still waits for review" '[ "$(runs)" = 1 ]'
+echo "[$(pr 3 MERGED phase/new/1-setup 3)]" > "$T/api/prs"; tick
+check "state from before PRs were per task: merge starts the agent" '[ "$(runs)" = 2 ]'
 
 finish

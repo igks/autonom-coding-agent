@@ -40,8 +40,8 @@ The agent writes a new plan file, `.plan/PLAN_<slug>.md`, in the target repo.
 1. **Header** — plan title, created date, baseline commit, issue list, replaced plans, and how to run it.
 2. **§0 How to execute this plan**
    - **§0.1 Before you start** — what to read and check first.
-   - **§0.2 Status legend** — tasks: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked, `[-]` skipped. Phases: `NOT STARTED`, `IN PROGRESS`, `IN REVIEW`, `DONE`.
-   - **§0.3 Working rules** — one phase per run, one commit per task, one PR per phase, the owner merges.
+   - **§0.2 Status legend** — tasks: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked, `[-]` skipped. Phases: `NOT STARTED`, `IN PROGRESS`, `DONE`.
+   - **§0.3 Working rules** — one task per run, one PR per task with at most 30 files, the owner merges.
    - **§0.4 Phase gate** — the exact commands that must pass, in one code block.
    - **§0.5 Self-review checklist** — what to check before each commit.
    - **§0.6 Project rules** — see below.
@@ -58,10 +58,11 @@ The agent writes a new plan file, `.plan/PLAN_<slug>.md`, in the target repo.
 
 Everything `execute-plan` must know about this project and can't know by itself. Write "none" where nothing applies:
 
-- **Base branch** — where phase PRs are merged, e.g. `main`.
+- **Base branch** — where the PRs are merged, e.g. `main`.
 - **Services the gate needs** — e.g. a database for e2e tests, and which env file has the settings. Name the file only, never its values.
 - **Extra checks** — checks beyond §0.4, and from which phase they apply, e.g. a production smoke test from Phase 4.
 - **Read-only files** — files the agent must not change.
+- **Generated files** — files a tool writes that don't count towards the 30 files of a PR, e.g. `src/generated/`. Lockfiles and test snapshots never count.
 - **Skill install commands** — a command to install a named skill that is missing.
 - **Allowed interface changes** — planned changes to public routes, APIs or schemas, with their decision ID.
 
@@ -72,16 +73,29 @@ Everything `execute-plan` must know about this project and can't know by itself.
 
 - [ ] **P<N>-1 — <title>** (skill: <skill-name>)
   - Do: implementation steps, naming real files
+  - Files: about <count>; the files or folders it changes, tests included
   - Ref: example code or file to follow (optional)
+  - Test: what the owner can try by hand when reviewing, and what to expect
   - Verify: command or test whose success proves the task is done
 
 **Exit:** <statements that must all be true to close the phase>
 ```
 
+### Task size
+
+Each task becomes one pull request that the owner reviews file by file and tests before the next task starts. A PR may change at most 30 files, so:
+
+- **Plan for 20 files or fewer per task**, tests included. Look in the code for what must change and count it; don't guess. If it may be more, split the task.
+- **Cut by behaviour, not by layer.** A task is a thin slice that works from end to end, e.g. "create a profile" with its migration, service, endpoint and tests, then "edit a profile". Not "all entities", then "all services", then "all endpoints".
+- **Every task can be tested alone** and leaves the project working. Put groundwork in the first task that uses it. If groundwork is too big for that, make it its own task and write "automated tests only" under Test.
+- **Split wide changes in steps that each build**, e.g. add the new version, move the callers one module at a time, then remove the old one. If that is impossible, say why in the task.
+- **Don't cut too small either.** Every task costs the owner a review and a merge. Join tiny tasks that only make sense together.
+
 ## Rules
 
-- Name the file `.plan/PLAN_<kebab-case-slug>.md`. The slug becomes part of every branch name (`phase/<slug>/<N>-<phase>`), so keep it short and don't reuse the slug of an earlier plan in the same repo.
-- Size each phase for one run and one reviewable PR, usually 2 to 5 tasks. Each phase must leave the project working.
+- Name the file `.plan/PLAN_<kebab-case-slug>.md`. The slug becomes part of every branch name (`phase/<slug>/<N>-<n>-<task>`), so keep it short and don't reuse the slug of an earlier plan in the same repo.
+- Size each task as described in "Task size". A phase groups the tasks of one feature or milestone, usually 2 to 6.
+- Tasks run in order, one merged PR after the other. Never let a task depend on a later one.
 - Every task has at least one Verify line that can be checked by a test or command.
 - Name a skill only if it exists or §0.6 says how to install it; otherwise leave `(skill: ...)` out.
 - Tasks that need the owner are marked `OWNER`: the agent prepares the commands but does not run them.
@@ -146,7 +160,7 @@ Baseline: commit <current-head>
 Issue list: none
 Replaces: none
 
-Run with the `execute-plan` skill: `execute .plan/PLAN_user-profile-api.md`. One phase per run: the agent commits each task and opens one PR for the phase; the owner reviews and merges it.
+Run with the `execute-plan` skill: `execute .plan/PLAN_user-profile-api.md`. One task per run: the agent opens one PR of at most 30 files for each task; the owner tests and merges it, then the next task starts.
 
 ---
 
@@ -157,10 +171,10 @@ Run with the `execute-plan` skill: `execute .plan/PLAN_user-profile-api.md`. One
 
 ### 0.2 Status legend
 Tasks: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked, `[-]` skipped
-Phases: NOT STARTED, IN PROGRESS, IN REVIEW, DONE
+Phases: NOT STARTED, IN PROGRESS, DONE
 
 ### 0.3 Working rules
-- One phase per run, one commit per task, one PR per phase. The owner merges.
+- One task per run, one PR per task with at most 30 files. The owner merges.
 
 ### 0.4 Phase gate
 ```bash
@@ -179,6 +193,7 @@ npm run build
 - Services the gate needs: none
 - Extra checks: none
 - Read-only files: none
+- Generated files: none
 - Skill install commands: none
 - Allowed interface changes: new `/profile` endpoints (D-1)
 
@@ -189,8 +204,8 @@ npm run build
 ## 2. Status board
 | # | Phase | Status | Depends on | Exit gate |
 |---|-------|--------|------------|-----------|
-| 1 | Profile service | NOT STARTED | none | gate green |
-| 2 | Profile endpoints | NOT STARTED | 1 | gate green |
+| 1 | View and create a profile | NOT STARTED | none | gate green |
+| 2 | Edit a profile | NOT STARTED | 1 | gate green |
 
 ## 3. Decision log
 | ID | Decision | Default | Status |
@@ -199,15 +214,17 @@ npm run build
 
 ---
 
-## 4. Phase 1 — Profile service
+## 4. Phase 1 — View and create a profile
 
-- [ ] **P1-1 — Create the Profile entity and service**
+- [ ] **P1-1 — Create a profile with `POST /profile`**
   - Do: ...
+  - Files: about 9; `src/profile/` (migration, entity, service, controller), `test/profile/`
+  - Test: send `POST /profile` with a name; expect 201 and the new profile. Without a name, expect 400
   - Verify: ...
 
 **Exit:** ...
 
-## 5. Phase 2 — Profile endpoints
+## 5. Phase 2 — Edit a profile
 ...
 
 ## 6. Guardrails

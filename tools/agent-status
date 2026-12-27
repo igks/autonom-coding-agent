@@ -13,7 +13,7 @@ fi
 
 flock -n "$AGENT_HOME/.lock" true 2>/dev/null || echo "(a tick is running now)"
 
-printf '%-24s %-20s %-5s %-18s %s\n' REPO LAST_RESULT FAILS PHASE_PR PLAN
+printf '%-24s %-20s %-5s %-18s %s\n' REPO LAST_RESULT FAILS TASK_PR PLAN
 load_registry
 for line in "${REPO_LINES[@]}"; do
   dir=${line%%|*}; plan=${line#*|}; name=$(repo_key "$dir")
@@ -24,7 +24,7 @@ for line in "${REPO_LINES[@]}"; do
   fi
   pr="-"
   if [ -d "$dir/.git" ]; then
-    info=$(cd "$dir" && latest_phase_pr "$plan" 2>/dev/null) || info=""
+    info=$(cd "$dir" && latest_plan_pr "$plan" 2>/dev/null) || info=""
     [ -n "$info" ] && pr="#$info"
   else
     pr="(folder missing)"
