@@ -33,7 +33,7 @@ other_changes() {
   git status --porcelain -uall -- . "${exclude[@]}"
 }
 
-# plan/<slug>, with the same slug as the phase branches.
+# plan/<slug>, with the same slug as the task branches.
 plan_branch() {
   local slug
   slug=$(branch_prefix "$1"); slug=${slug#phase/}

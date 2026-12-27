@@ -5,8 +5,8 @@ Skills and a small cron loop that let a coding agent work through a written plan
 1. `create-plan` writes a plan with phases and tasks.
 2. You put the plan on GitHub: with `agent-plan publish`, or by pushing it and registering the repo.
 3. Every 5 minutes the loop checks GitHub. When there is work, it starts the agent.
-4. The agent does one phase: tests first, one commit per task, then one pull request.
-5. You **merge** to approve and start the next phase, or **comment** to ask for changes.
+4. The agent does one task: tests first, then one pull request of at most 30 files that you can test on its own.
+5. You **merge** to approve and start the next task, or **comment** to ask for changes.
 
 It works with **Kilo** or **Claude Code**. You only need one of them.
 
@@ -195,7 +195,7 @@ Try it on a small test repo first.
    agent-plan publish .plan/PLAN_<name>.md
    ```
 
-   **Merge it** to start phase 1, or **comment** on it to have the plan changed, just like on the pull request of a phase. The loop looks every 5 minutes. You can also edit the plan file on the branch, or close the pull request to drop the plan. Then continue with step 5.
+   **Merge it** to start phase 1, or **comment** on it to have the plan changed, just like on the pull request of a task. The loop looks every 5 minutes. You can also edit the plan file on the branch, or close the pull request to drop the plan. Then continue with step 5.
 
    <details>
    <summary>Or push the plan and register it yourself</summary>
@@ -219,12 +219,17 @@ Try it on a small test repo first.
    agent-tick.sh
    ```
 
-6. Review the pull request of the phase:
-   - **Merge it** to approve the phase and start the next one.
+6. Review the pull request of the task. Its description says how to test it:
+   - **Merge it** to approve the task and start the next one.
    - **Comment** to ask for changes, in the conversation, on a line, or in a review. Say which file you mean when you comment in the conversation.
    - Closing it without merging blocks the repo.
 
-After the last phase, the agent opens one more pull request that marks the plan as complete.
+Each task gets one pull request, and the next task starts after you merge it. A task that would change more than 30 files is split into parts, such as `P2-3a` and `P2-3b`. Two exceptions:
+
+- Lockfiles, test snapshots and generated files don't count.
+- A change that can't be split without breaking the build, such as a wide rename, comes as one large pull request that says why at the top.
+
+A plan that was started with one pull request per phase keeps working: an open pull request is finished as it is, and the rest continues per task.
 
 ## Plan from Telegram
 
@@ -302,13 +307,13 @@ While the bot runs, it receives your messages, so the `getUpdates` page from ste
 | Status         | Meaning                       | What to do                                 |
 | -------------- | ----------------------------- | ------------------------------------------ |
 | `START`        | Registered, not run yet       | Wait for the next tick                     |
-| `PHASE_CLOSED` | A pull request is ready       | Review it                                  |
+| `TASK_CLOSED`  | A pull request is ready       | Review it                                  |
 | `FIXED`        | Your comments were handled    | Review it again                            |
 | `WAITING`      | Still waiting for your review | Review it                                  |
 | `FAILED`       | The last run did not finish   | Nothing, it tries again                    |
 | `PAUSED`       | Several runs failed in a row  | Read the log; it tries again after 6 hours |
 | `BLOCKED`      | The agent needs you           | Fix the cause, then use `--reset`          |
-| `DONE`         | The plan is complete          | Merge the last pull request                |
+| `DONE`         | The plan is complete          | Merge the `plan-complete` pull request, if there is one |
 
 While a planning chat or plan PR is open, `agent-status` shows it as `CHATTING` or `PR_OPEN` in a second table, and the loop leaves that repo alone. `MERGED` there means the plan is approved but can't start yet. You get one message with the reason, for example an earlier plan that is still running.
 

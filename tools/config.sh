@@ -16,8 +16,8 @@ MODELS=()
 AGENT_RUN=()
 MODEL_FLAG=""
 
-# Max time for one agent run. A phase with several TDD tasks on a free model can be slow.
-# A killed run keeps its committed tasks and resumes on the next tick.
+# Max time for one agent run. One task with tests on a free model can be slow.
+# A killed run keeps what it committed and resumes on the next tick.
 RUN_TIMEOUT="90m"
 
 # When every model fails without progress, pause all repos for this long (rate limits).
