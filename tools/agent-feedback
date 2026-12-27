@@ -4,7 +4,7 @@
 #   agent-feedback <pr-number> [github-login ...]
 #
 # Only feedback from OWNER (config.local.sh) and the logins given here is listed.
-# When it is handled, put "handled_line" in the "addressed:" comment on the PR.
+# Answer each item with agent-reply, which also marks it as handled.
 set -uo pipefail
 
 AGENT_HOME="${AGENT_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ~/agent-kit/tools/lib.sh — shared functions for agent-tick, agent-register, agent-plan, agent-status, agent-feedback.
+# ~/agent-kit/tools/lib.sh — shared functions for agent-tick, agent-register, agent-plan, agent-status, agent-feedback, agent-reply.
 
 AGENT_HOME="${AGENT_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 # shellcheck source=config.sh
@@ -84,9 +84,10 @@ latest_plan_pr() {
 
 # Prints new feedback on a PR as JSON. Used by the loop and, through agent-feedback, by the skills.
 #   pr_feedback <pr> [extra trusted login ...]
-# Feedback is new until its ID is listed in an "addressed:" comment, so comments posted
-# while the agent is working are not missed. An "addressed:" comment without a list
-# counts as handling everything posted before it.
+# Feedback is new until its ID is listed in an "agent-handled" line of an agent reply, in the
+# conversation or in an inline thread, so comments posted while the agent is working are not
+# missed. An "addressed:" conversation comment without that line counts as handling everything
+# posted before it.
 # Fails if GitHub can't be read completely.
 pr_feedback() {
   local pr=$1 repo me conv inline reviews extra
@@ -104,12 +105,13 @@ pr_feedback() {
     --slurpfile reviews <(printf '%s' "$reviews") '
     def login: (.user.login // "") | ascii_downcase;
     def text: .body // "";
-    def is_reply: text | test("^\\s*addressed:"; "i");
+    # The line itself, not a quote of it: the owner may quote an agent reply.
+    def is_reply: text | test("^\\s*addressed:"; "i") or test("(^|\\n)<!-- agent-handled:");
     ([$owner] + $extra | map(ascii_downcase)) as $trusted
     | ([$owner, $me] | map(ascii_downcase)) as $agents
     | ($conv | add // []) as $conv
     | [$conv[] | select(is_reply and (login | IN($agents[])))] as $replies
-    | [$replies[] | text | scan("<!-- agent-handled:([^>]*)-->") | .[0] | splits("\\s+")] as $handled
+    | [($replies[], (($inline | add // [])[] | select(is_reply and (login | IN($agents[]))))) | text | scan("<!-- agent-handled:([^>]*)-->") | .[0] | splits("\\s+")] as $handled
     | ([$replies[] | select(text | contains("agent-handled:") | not) | .created_at] | max // "") as $handled_until
     | [ ($conv[] | {id: "c\(.id)", type: "conversation", at: .created_at, login: login, body: text, reply: is_reply}),
         (($inline | add // [])[] | {id: "i\(.id)", type: "inline", at: .created_at, login: login, body: text, reply: is_reply,

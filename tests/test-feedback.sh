@@ -49,6 +49,30 @@ list "$(comment 2 owner 11:30 'addressed: done')" > "$API/inline"; expect "agent
 { list "$(comment 1 owner 11:00 a)"; list "$(comment 2 owner 11:01 b)"; } > "$API/conversation"
 expect "several pages" "c1 c2"
 
+# --- agent-reply
+reply() { "$AGENT_HOME/agent-reply" 7 "$1" <<< "$2" > /dev/null 2>&1; }
+open_items() { "$AGENT_HOME/agent-feedback" 7 | jq -r '[.items[].id] | join(" ")'; }
+list "$(comment 1 owner 11:00 $'first line\r\nsecond line')" "$(comment 4 owner 11:01 other)" > "$API/conversation"
+list "$(comment 2 owner 11:00 x)" "$(comment 5 owner 11:05 'follow-up' | jq -c '.in_reply_to_id = 2')" > "$API/inline"
+review COMMENTED "please fix" > "$API/reviews"
+reply i2 'renamed `x` to $y'
+check "inline: answered in its thread, and only it is handled" \
+  'jq -e ".[-1] | .in_reply_to_id == 2 and (.body | startswith(\"addressed: renamed \`x\` to \$y\"))" "$API/inline" > /dev/null && [ "$(open_items)" = "c1 r3 c4 i5" ]'
+reply i5 done
+check "inline follow-up: answered in the same thread" 'jq -e ".[-1].in_reply_to_id == 2" "$API/inline" > /dev/null && [ "$(open_items)" = "c1 r3 c4" ]'
+reply c1 "fixed"
+check "conversation: answered with a quote, and only it is handled" \
+  '[ "$(jq -r ".[-1].body" "$API/conversation" | head -4)" = "$(printf "> first line\n> second line\n\naddressed: fixed")" ] && [ "$(open_items)" = "r3 c4" ]'
+reply r3 "not changed: out of scope"
+check "review: answered in the conversation with a quote" 'jq -e ".[-1].body | startswith(\"> please fix\\n\\naddressed: not changed\")" "$API/conversation" > /dev/null && [ "$(open_items)" = c4 ]'
+touch "$API/no-comment"
+check "failed reply: reported, and the item stays open" '! reply c4 done && [ "$(open_items)" = c4 ]'
+rm "$API/no-comment"
+check "empty reply or bad item is refused" '! reply c4 " " && ! reply 4 done && [ "$(open_items)" = c4 ]'
+for f in conversation inline reviews; do echo '[]' > "$API/$f"; done
+list "$(comment 8 owner 11:00 $'> addressed: x\n> <!-- agent-handled: c1 -->\n\nstill wrong')" > "$API/conversation"
+expect "owner quoting an agent reply is new feedback" c8
+
 rm "$API/reviews"
 check "GitHub error is not mistaken for no feedback" '! "$AGENT_HOME/agent-feedback" 7 > /dev/null 2>&1'
 echo '[]' > "$API/reviews"

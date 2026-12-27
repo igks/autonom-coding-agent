@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# ~/agent-kit/tools/agent-reply — answer one item from agent-feedback on its PR. Run it inside the repo.
+#
+#   agent-reply <pr-number> <item-id> <<'MESSAGE'
+#   what changed, or: not changed: why
+#   MESSAGE
+#
+# An inline comment (i...) is answered in its own thread. A conversation comment (c...) or a
+# review (r...) is answered in the conversation with a quote. The reply marks the item as handled.
+set -uo pipefail
+
+AGENT_HOME="${AGENT_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+# shellcheck source=lib.sh
+source "$AGENT_HOME/lib.sh"
+
+die() { echo "$*" >&2; exit 1; }
+
+pr=${1:-} item=${2:-}
+[ $# = 2 ] && [[ "$pr" =~ ^[0-9]+$ && "$item" =~ ^[cir][0-9]+$ ]] \
+  || { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+text=$(cat)
+[[ "$text" =~ [^[:space:]] ]] || die "the reply is empty"
+
+id=${item:1}
+repo=$(gh repo view --json nameWithOwner -q .nameWithOwner) || die "could not find the GitHub repo"
+case "$item" in
+  i*) source="repos/$repo/pulls/comments/$id" ;;
+  c*) source="repos/$repo/issues/comments/$id" ;;
+  r*) source="repos/$repo/pulls/$pr/reviews/$id" ;;
+esac
+comment=$(gh api "$source") || die "could not read $item from GitHub"
+
+body=$(mktemp)
+trap 'rm -f "$body"' EXIT
+{
+  if [[ "$item" != i* ]]; then
+    quote=$(jq -r '.body // ""' <<< "$comment" | tr -d '\r')
+    [ -z "$quote" ] || printf '%s\n\n' "${quote//<!--/}" | sed '$!s/^/> /'
+  fi
+  printf 'addressed: %s\n\n<!-- agent-handled: %s -->\n' "${text//<!--/}" "$item"
+} > "$body"
+
+if [[ "$item" == i* ]]; then
+  # GitHub only accepts replies to the first comment of a thread.
+  thread=$(jq -r '.in_reply_to_id // .id' <<< "$comment")
+  gh api "repos/$repo/pulls/$pr/comments/$thread/replies" -F "body=@$body" > /dev/null || die "could not post the reply to $item"
+else
+  gh pr comment "$pr" --body-file "$body" > /dev/null || die "could not post the reply to $item"
+fi
+echo "replied to $item"

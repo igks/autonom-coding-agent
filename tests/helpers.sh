@@ -87,6 +87,13 @@ case "\$*" in
                          echo "# new" > "$T/github/seed/README.md" && git -C "$T/github/seed" add . && git -C "$T/github/seed" commit -qm "Initial commit" &&
                          git -C "$T/github/seed" push -q origin main; rm -rf "$T/github/seed" ;;
   "repo clone"*)         [ -e "$T/api/no-clone" ] && exit 1; git clone -q "https://github.com/\$3.git" "\$4" ;;
+  *"/pulls/comments/"*)  jq -e --argjson id "\${2##*/}" '.[] | select(.id == \$id)' "$T/api/inline" ;;
+  *"/issues/comments/"*) jq -e --argjson id "\${2##*/}" '.[] | select(.id == \$id)' "$T/api/conversation" ;;
+  *"/reviews/"*)         jq -e --argjson id "\${2##*/}" '.[] | select(.id == \$id)' "$T/api/reviews" ;;
+  *"/replies -F body=@"*) [ -e "$T/api/no-comment" ] && exit 1
+                         thread=\${2%/replies}
+                         jq --rawfile b "\${4#body=@}" --argjson to "\${thread##*/}" '. + [{id: (length + 9500), in_reply_to_id: \$to, user: {login: "owner"}, created_at: "2026-03-01", body: \$b}]' \
+                           "$T/api/inline" > "$T/api/i.new" && mv "$T/api/i.new" "$T/api/inline" ;;
   *"/issues/"*)          cat "$T/api/conversation" ;;
   *"/pulls/"*/comments)  cat "$T/api/inline" ;;
   *"/pulls/"*/reviews)   cat "$T/api/reviews" ;;

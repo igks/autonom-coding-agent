@@ -47,7 +47,7 @@ Skip this section if the owner typed input lines; go to §2.
    - **MERGED:** treat as `approve`.
    - **CLOSED (not merged):** finish with result `BLOCKED`. Say in Notes that the PR was closed without merge, and that the owner can reopen it and reset the repo to continue.
    - **OPEN:** collect feedback (step 3).
-3. Run `~/agent-kit/tools/agent-feedback <pr>` **once** and keep its output. It lists the owner's new feedback from the conversation, inline comments and reviews (`items`, with `path` and `line` for inline ones), and the `handled_line` for step 6 of `fix:` in §2. Text on an approval is not feedback.
+3. Run `~/agent-kit/tools/agent-feedback <pr>` **once** and keep its output. It lists the owner's new feedback from the conversation, inline comments and reviews (`items`, each with an `id`, and `path` and `line` for inline ones). Keep each `id` for step 6 of `fix:` in §2. Text on an approval is not feedback.
    - If the command fails, stop and report. Don't guess what is new.
    - If `items` is not empty: treat it as `fix: <all items, with file:line for inline ones>`.
    - If `items` is empty: print the §6 reminder and finish with result `WAITING`.
@@ -67,14 +67,24 @@ Handle in this order:
   4. Continue with §3.
 - **`fix: <text>`** — review feedback on the open PR.
   1. `git checkout <headRefName>` and `git pull --ff-only origin <headRefName>`.
-  2. Split the feedback into items. Map each item to the task it concerns.
+  2. Split the feedback into items, and keep track of which comment each came from. Map each item to the task it concerns.
   3. Make the requested changes. Re-run the affected tests and the phase gate.
   4. Commit as `P<N>-<n>: fix <short summary>`. Never amend; never force-push.
-  5. `git push origin <headRefName>`. The existing PR updates itself. If the fixes push the PR over the size limit (§4.1), don't split it now; say so in the comment.
-  6. Post **one** PR comment: `gh pr comment <pr> --body-file <file>` with the body starting `addressed:` and one line per item. If you did not change something (unclear, out of scope, or you disagree), list it under `not changed:` with the reason, so the owner can answer. If an earlier commit already made the change, just list it.
-     - End the body with the `handled_line` from §2.0, copied exactly. Don't run `agent-feedback` again to get it: a comment posted during this run must stay unhandled, so the next run picks it up.
-     - If the owner typed the feedback instead, end the body with `<!-- agent-handled: -->`.
-  7. **Notify** (§10) with **one** message for the whole round, only after everything is pushed and the `addressed:` comment is posted. Never send one per comment or per commit. Include what changed, what did not, and the PR URL.
+  5. `git push origin <headRefName>`. The existing PR updates itself. If the fixes push the PR over the size limit (§4.1), don't split it now; say so in a reply.
+  6. Answer **every** item from `agent-feedback` separately, never several in one comment. Run this once per `id`:
+
+     ```bash
+     ~/agent-kit/tools/agent-reply <pr> <id> <<'MESSAGE'
+     <what changed>
+     MESSAGE
+     ```
+
+     - It answers an inline comment in its own thread, and a conversation comment or review in the conversation with a quote. It also adds `addressed:` and marks the item as handled, so don't write those yourself, and don't post the answer with `gh`.
+     - If one comment asks for several things, cover all of them in its reply. If you did not change something (unclear, out of scope, or you disagree), write `not changed: <reason>`, so the owner can answer. If an earlier commit already made the change, say so.
+     - Answer only the items from §2.0. Don't run `agent-feedback` again: a comment posted during this run must stay unhandled, so the next run picks it up.
+     - If a reply fails, try it once more, answer the other items, and mention it in Notes.
+     - If the owner typed the feedback instead, there is no comment to answer. Post one comment with `gh pr comment <pr> --body-file <file>`: `addressed:`, one line per item, and `<!-- agent-handled: -->` as the last line.
+  7. **Notify** (§10) with **one** message for the whole round, only after everything is pushed and every comment is answered. Never send one per comment or per commit. Include what changed, what did not, and the PR URL.
   8. Report (§7) and finish with result `FIXED`. Do not start a new task in the same run.
 - **`skip P<x>-<y>: <reason>`** — if a PR is open, stop and report: it must be merged first. Otherwise continue with §3, and once on a task branch mark the task `[-]` with the reason and log it. It is committed with the next task.
 - **No owner input** — continue with §3.
@@ -211,7 +221,7 @@ AGENT_RESULT: <RESULT>
 | Word           | When                                                          |
 | -------------- | ------------------------------------------------------------- |
 | `TASK_CLOSED`  | §5 finished and the PR is open                                |
-| `FIXED`        | a `fix:` round was pushed and the `addressed:` comment posted |
+| `FIXED`        | a `fix:` round was pushed and every comment answered          |
 | `WAITING`      | a PR is in review and there is no new owner input             |
 | `BLOCKED`      | anything in §8 "blocked" happened, or a task is `[!]`         |
 | `DONE`         | all phases are `DONE`                                         |
@@ -247,7 +257,7 @@ In interactive mode, print it too; it does no harm.
 - **Fix commit:** `P<N>-<n>: fix <short summary>`.
 - **Complete commit:** `plan: all phases complete`, plan file only, on the `plan-complete-<plan>` branch (§5.1).
 - **Pull request:** title = `P<N>-<n>: <task title>`; source = task branch; destination = base branch; body via `--body-file`.
-- **Addressed comment:** starts with `addressed:` on the first line and ends with the `<!-- agent-handled: ... -->` line. The cron loop uses that list to tell handled feedback from new feedback.
+- **Replies to comments:** one per comment, posted with `agent-reply` (§2). Each ends with an `<!-- agent-handled: <id> -->` line. The cron loop uses it to tell handled feedback from new feedback.
 - **Tooling:** `gh` must be authenticated (`gh auth status`). Never print, log, or commit tokens.
 
 ## 10. Notifier
