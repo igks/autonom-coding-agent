@@ -117,3 +117,33 @@ The mode file says what to add.
 - Don't modify files that §0.6 lists as read-only, and don't change this skill mid-run; propose changes in Notes.
 - If `rg` isn't available, use `grep -rnE` with the same pattern.
 - Never skip a gate command because something it needs is unavailable. The run is blocked instead.
+
+## 8. Temporary files
+
+Logs, scripts, downloads and copies that only help you work are temporary files. Leave none behind, whichever agent you are (Claude Code, Kilo or another).
+
+**While you work**, keep them out of the repo and in one folder:
+
+- If your own instructions name a scratch folder, use that one.
+- Otherwise make one, and use its printed path for the rest of the run:
+
+  ```bash
+  mktemp -d "${TMPDIR:-/tmp}/agent-kit-<repo>-<plan>-XXXXXX"
+  ```
+
+  `<repo>` is the name of the repo's folder.
+
+**Clean up** when the mode file says so, as the last step before the final message:
+
+1. Stop the background processes you started, by PID, so that nothing still writes there.
+2. Look at what is there: your scratch folder, folders of earlier runs of this plan (`ls -d "${TMPDIR:-/tmp}"/agent-kit-<repo>-<plan>-*`), and anything you made elsewhere, such as test databases, containers or git worktrees.
+3. Keep what the owner still needs. Move it to a place they choose, or ask; in unattended mode, leave it and name its path in Notes.
+4. Delete the rest by its full path. Empty a scratch folder that your agent program gave you, but keep the folder itself; remove one that you made with `mktemp`.
+5. Say in Notes what was removed, and what was left and why.
+
+**Delete only what you made for this plan.** If you are not sure that something is yours, leave it and mention it. Never delete:
+
+- files in the repo that git tracks, uncommitted work, `.env*` files, or the plan
+- the database the tests use, `node_modules`, build output, and the caches of tools such as npm, Jest or Playwright: they are shared, and the next run needs them
+- files of other agents, sessions or programs, or your agent program's own transcripts and settings
+- anything through a wildcard at the top of `/tmp` or the home folder
