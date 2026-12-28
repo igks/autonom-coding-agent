@@ -28,6 +28,12 @@ check "this plan's merged PR starts the agent" '[ "$(runs)" = 1 ]'
 check "prompt names the skill, plan and prefix" \
   'grep -qx "Use the execute-plan skill. execute .plan/PLAN_new.md" "$T/prompt" && grep -qx "Mode: unattended" "$T/prompt" && grep -qx "BRANCH_PREFIX: phase/new/" "$T/prompt"'
 
+skill="$KIT/skills/execute-plan"
+check "the skill has a file for each mode and picks it by the line the loop sends" \
+  '[ -s "$skill/attended.md" ] && [ -s "$skill/unattended.md" ] && grep -q "\`Mode: unattended\`.*\`unattended.md\`" "$skill/SKILL.md" && grep -q "\`attended.md\`" "$skill/SKILL.md"'
+check "the unattended file has every result the loop accepts" \
+  '(for word in $(grep -m1 -oE "\(TASK_CLOSED[A-Z_|]*\)" "$KIT/tools/lib.sh" | tr "()|" "   "); do grep -q "^| \`$word\`" "$skill/unattended.md" || exit 1; done)'
+
 echo "[$(pr 2 MERGED phase/new/1-1-setup 2), $(pr 3 OPEN phase/new/1-2-login 3)]" > "$T/api/prs"
 echo TASK_CLOSED > "$STATE/app.result"; tick
 check "an earlier merged task does not start the agent while the next PR is open" '[ "$(runs)" = 1 ]'

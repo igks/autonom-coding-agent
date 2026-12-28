@@ -2,7 +2,7 @@
 name: create-plan
 description: 'Write a phased, resumable plan file that the execute-plan skill can run, with status board, decision log, phases, tasks, gates, exit criteria, project rules, guardrails, traceability, backlog and progress log. Use when the user says "plan", "plan to" or "plan for" followed by a description. Writes .plan/PLAN_<slug>.md in the target repo.'
 license: MIT
-compatibility: 'Plans are run by the execute-plan skill, interactively or by the agent-tick cron loop.'
+compatibility: 'Plans are run by the execute-plan skill, attended in a session or unattended by the agent-tick cron loop.'
 invocation: 'In chat, say `plan`, `plan to`, or `plan for` followed by the plan description (e.g. `plan implement JWT refresh token rotation`, `plan to add rate limiting to auth endpoints`, `plan for e2e test suite for the users module`).'
 ---
 
@@ -41,7 +41,7 @@ The agent writes a new plan file, `.plan/PLAN_<slug>.md`, in the target repo.
 2. **§0 How to execute this plan**
    - **§0.1 Before you start** — what to read and check first.
    - **§0.2 Status legend** — tasks: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked, `[-]` skipped. Phases: `NOT STARTED`, `IN PROGRESS`, `DONE`.
-   - **§0.3 Working rules** — one task per run, one PR per task with at most 30 files, the owner merges.
+   - **§0.3 Working rules** — one task per run with at most 30 files, and the owner approves each task before the next one starts. Don't write how it is reviewed or committed: `execute-plan` decides that, because the same plan can run attended or unattended.
    - **§0.4 Phase gate** — the exact commands that must pass, in one code block.
    - **§0.5 Self-review checklist** — what to check before each commit.
    - **§0.6 Project rules** — see below.
@@ -58,11 +58,11 @@ The agent writes a new plan file, `.plan/PLAN_<slug>.md`, in the target repo.
 
 Everything `execute-plan` must know about this project and can't know by itself. Write "none" where nothing applies:
 
-- **Base branch** — where the PRs are merged, e.g. `main`.
+- **Base branch** — the branch the finished work goes into, e.g. `main`.
 - **Services the gate needs** — e.g. a database for e2e tests, and which env file has the settings. Name the file only, never its values.
 - **Extra checks** — checks beyond §0.4, and from which phase they apply, e.g. a production smoke test from Phase 4.
 - **Read-only files** — files the agent must not change.
-- **Generated files** — files a tool writes that don't count towards the 30 files of a PR, e.g. `src/generated/`. Lockfiles and test snapshots never count.
+- **Generated files** — files a tool writes that don't count towards the 30 files of a task, e.g. `src/generated/`. Lockfiles and test snapshots never count.
 - **Skill install commands** — a command to install a named skill that is missing.
 - **Allowed interface changes** — planned changes to public routes, APIs or schemas, with their decision ID.
 
@@ -83,19 +83,19 @@ Everything `execute-plan` must know about this project and can't know by itself.
 
 ### Task size
 
-Each task becomes one pull request that the owner reviews file by file and tests before the next task starts. A PR may change at most 30 files, so:
+The owner reviews each task file by file and tests it before the next task starts, in the local folder (attended) or in a pull request (unattended). A task may change at most 30 files in both modes, so:
 
 - **Plan for 20 files or fewer per task**, tests included. Look in the code for what must change and count it; don't guess. If it may be more, split the task.
 - **Cut by behaviour, not by layer.** A task is a thin slice that works from end to end, e.g. "create a profile" with its migration, service, endpoint and tests, then "edit a profile". Not "all entities", then "all services", then "all endpoints".
 - **Every task can be tested alone** and leaves the project working. Put groundwork in the first task that uses it. If groundwork is too big for that, make it its own task and write "automated tests only" under Test.
 - **Split wide changes in steps that each build**, e.g. add the new version, move the callers one module at a time, then remove the old one. If that is impossible, say why in the task.
-- **Don't cut too small either.** Every task costs the owner a review and a merge. Join tiny tasks that only make sense together.
+- **Don't cut too small either.** Every task costs the owner a review. Join tiny tasks that only make sense together.
 
 ## Rules
 
-- Name the file `.plan/PLAN_<kebab-case-slug>.md`. The slug becomes part of every branch name (`phase/<slug>/<N>-<n>-<task>`), so keep it short and don't reuse the slug of an earlier plan in the same repo.
+- Name the file `.plan/PLAN_<kebab-case-slug>.md`. The slug becomes part of every branch name (`feature/<slug>` attended, `phase/<slug>/<N>-<n>-<task>` unattended), so keep it short and don't reuse the slug of an earlier plan in the same repo.
 - Size each task as described in "Task size". A phase groups the tasks of one feature or milestone, usually 2 to 6.
-- Tasks run in order, one merged PR after the other. Never let a task depend on a later one.
+- Tasks run in order, each one after the previous is approved. Never let a task depend on a later one.
 - Every task has at least one Verify line that can be checked by a test or command.
 - Name a skill only if it exists or §0.6 says how to install it; otherwise leave `(skill: ...)` out.
 - Tasks that need the owner are marked `OWNER`: the agent prepares the commands but does not run them.
@@ -109,9 +109,9 @@ Tell the owner the file path, the open decisions, and the next steps:
 
 1. Review the plan and answer the open decisions.
 2. Run it, one of these ways:
+   - Attended, in a session: say `execute .plan/PLAN_<slug>.md`. The agent works on the local branch `feature/<slug>`, and you review each task in the folder before it is committed. The plan doesn't have to be on GitHub. Use a folder the loop doesn't use.
    - Unattended, with a plan PR: `~/agent-kit/tools/agent-plan publish .plan/PLAN_<slug>.md`. It opens a pull request with only the plan. Merging it starts phase 1.
    - Unattended, without a plan PR: commit the plan, get it onto the base branch on GitHub, then run `~/agent-kit/tools/agent-register .plan/PLAN_<slug>.md`. This refuses a plan that isn't on the base branch.
-   - Interactive: commit the plan, get it onto the base branch on GitHub, then say `execute .plan/PLAN_<slug>.md`.
 
 ## Unattended modes
 
@@ -160,7 +160,7 @@ Baseline: commit <current-head>
 Issue list: none
 Replaces: none
 
-Run with the `execute-plan` skill: `execute .plan/PLAN_user-profile-api.md`. One task per run: the agent opens one PR of at most 30 files for each task; the owner tests and merges it, then the next task starts.
+Run with the `execute-plan` skill: `execute .plan/PLAN_user-profile-api.md`. One task of at most 30 files per run; the owner tests and approves it, then the next task starts.
 
 ---
 
@@ -174,7 +174,7 @@ Tasks: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked, `[-]` skipped
 Phases: NOT STARTED, IN PROGRESS, DONE
 
 ### 0.3 Working rules
-- One task per run, one PR per task with at most 30 files. The owner merges.
+- One task per run, with at most 30 files. The owner approves each task before the next one starts.
 
 ### 0.4 Phase gate
 ```bash
