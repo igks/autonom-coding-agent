@@ -66,7 +66,7 @@ load_registry() {
 # ---- GitHub checks (run inside the repo folder; no model calls) -----------
 
 # Branch prefix for a plan's tasks: .plan/PLAN_My-Plan.md -> phase/my-plan/
-# execute-plan §9 describes the same rule; keep them in step.
+# execute-plan §1 describes the same rule; keep them in step.
 branch_prefix() {
   local slug
   slug=$(basename "$1" .md)

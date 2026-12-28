@@ -8,6 +8,8 @@ Skills and a small cron loop that let a coding agent work through a written plan
 4. The agent does one task: tests first, then one pull request of at most 30 files that you can test on its own.
 5. You **merge** to approve and start the next task, or **comment** to ask for changes.
 
+You can also run a plan yourself in a session and review each task locally, without pull requests: see [Work in a session](#work-in-a-session).
+
 It works with **Kilo** or **Claude Code**. You only need one of them.
 
 > **Before you start**
@@ -230,6 +232,31 @@ Each task gets one pull request, and the next task starts after you merge it. A 
 - A change that can't be split without breaking the build, such as a wide rename, comes as one large pull request that says why at the top.
 
 A plan that was started with one pull request per phase keeps working: an open pull request is finished as it is, and the rest continues per task.
+
+## Work in a session
+
+The same plan can run while you sit next to it. The tasks and the 30-file limit are the same, but you review in your own folder and nothing goes to GitHub unless you ask.
+
+1. Open your agent in a clone that the **loop does not use**, because the loop deletes uncommitted work. The agent checks this and stops if the folder belongs to the loop. The plan does not have to be committed or pushed.
+
+2. Start the plan:
+
+   ```
+   execute .plan/PLAN_<name>.md
+   ```
+
+3. The agent does one task on the local branch `feature/<name>` and leaves the changes uncommitted. Look at them with `git diff`, test them, and answer:
+
+| Message                      | What it does                                             |
+| ---------------------------- | -------------------------------------------------------- |
+| `approve`                    | Commit the task and start the next one                   |
+| `approve and stop`           | Only commit the task                                     |
+| `fix: <what to change>`      | Change it, then review again                             |
+| `skip P2-3: <reason>`        | Leave a task out                                         |
+
+All tasks go on that one branch, with one commit per task. To continue later, say `execute .plan/PLAN_<name>.md` again, also in a new session. When the plan is complete, the agent asks whether to push the branch or open a pull request for it.
+
+To let the loop do the rest of a plan, approve the task you are reviewing, get the branch with the plan file onto the main branch on GitHub, and run `agent-register` in the folder of the loop. Don't run one plan both ways at the same time.
 
 ## Plan from Telegram
 
