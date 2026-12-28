@@ -92,7 +92,8 @@ Leave out the plan file and files that are not part of the task.
 4. Commit once: `P<N>-<n>: <short summary>`. Stage the files of the task by name, never with `git add -A`.
    - Add the plan file if git tracks it. If it is untracked, leave it untracked: some owners keep plans out of git. If `git ls-files --error-unmatch <plan-file>` fails, it is untracked.
    - If a commit hook fails, fix the cause and commit again; never use `--no-verify`. If the fix changes more than formatting, hand over again (§A4).
-5. Say what was committed. Continue with the next task (§3), unless the owner said to stop. If no task is left, go to §A7.
+5. If this closed a phase, clean up your temporary files (§8).
+6. Say what was committed. Continue with the next task (§3), unless the owner said to stop. If no task is left, go to §A7.
 
 ## A6. Fix
 
@@ -110,6 +111,7 @@ If the fix concerns a task that is already committed:
 1. If a plan update is not committed yet, for example because the last task was skipped, and git tracks the plan, commit it as `plan: all phases complete`.
 2. Report: the branch, its commits (`git log --oneline <base>..feature/<plan>`), and that nothing was pushed.
 3. Ask what should happen with the branch: leave it, push it, or push it and open one pull request for the whole plan. Do only what the owner chooses.
+4. As the very last step, clean up again (§8): before you ask if you no longer need the files, otherwise after the choice is carried out.
 
 ## Blocked
 

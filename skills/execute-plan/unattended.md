@@ -4,6 +4,7 @@ The cron loop started you with `Mode: unattended`, `OWNER: <login>` and `BRANCH_
 
 - Never ask a question and never wait for an answer. Where the rules say "stop and report", finish with result `BLOCKED` (§U8).
 - Always end with the result line (§U7). The cron loop reads it to decide what to do next.
+- Clean up your temporary files (§8) at the end of every run, whatever its result, just before the report. The next run is a new session and does not know what you made.
 - Each run opens or updates one pull request, then stops. The next run continues from the plan file and GitHub.
 
 `§<number>` refers to `SKILL.md`, `§U<number>` to this file. Follow §U1 to §U5 in order.
